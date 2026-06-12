@@ -1,0 +1,52 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Branch {
+  ARMY
+  NAVY
+  MARINES
+  AIR_FORCE
+  COAST_GUARD
+  SPACE_FORCE
+}
+
+model Honoree {
+  id           String     @id @default(cuid())
+  slug         String     @unique // /wall/[slug] deep link & share URL
+  firstName    String
+  lastName     String
+  branch       Branch
+  serviceStart Int? // years, both optional
+  serviceEnd   Int? // null = "–present" if start exists
+  rank         String? // optional, shown small on plaque
+  dedication   String?    @db.VarChar(140) // optional one-line message
+  brickRow     Int // assigned placement on the wall (permanent)
+  brickCol     Int
+  createdAt    DateTime   @default(now())
+  donations    Donation[]
+
+  @@unique([brickRow, brickCol]) // a brick slot is never shared
+  @@index([lastName])
+  @@index([branch, createdAt])
+}
+
+model Donation {
+  id             String   @id @default(cuid())
+  honoreeId      String
+  honoree        Honoree  @relation(fields: [honoreeId], references: [id])
+  donorName      String? // optional public credit
+  amountCents    Int
+  status         String // PLEDGED (mock) | PAID | FAILED
+  provider       String // "mock" | "stripe"
+  providerRef    String?
+  idempotencyKey String?  @unique // a double-click never creates two bricks
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+}
