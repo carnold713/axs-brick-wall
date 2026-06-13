@@ -122,13 +122,17 @@ export class WallApi {
 
   /** Pull back to the wide establishing shot for the current view. */
   resetView(duration = 2.2): Promise<void> {
-    const extent = this.sim.litExtent();
+    const bounds = this.sim.litBounds();
     const aspect = this.camera ? this.camera.aspect : 1.6;
-    const fit = (extent + 2) / Math.max(aspect * 0.42, 0.35);
-    const dist = THREE.MathUtils.clamp(fit * 0.9, 11, 70);
+    const fovV = ((this.camera?.fov ?? 42) * Math.PI) / 180;
+    // fit width and height, with a touch of breathing room
+    const distW = (bounds.maxX + 1.5) / (Math.tan(fovV / 2) * aspect);
+    const distH = (bounds.maxY / 2 + 2) / Math.tan(fovV / 2);
+    const dist = THREE.MathUtils.clamp(Math.max(distW, distH) * 1.04, 11, 95);
+    const midY = Math.max(3.0, bounds.maxY * 0.42);
     return this.flyTo(
-      new THREE.Vector3(0, 3.4, dist),
-      new THREE.Vector3(0, 3.0, 0),
+      new THREE.Vector3(0, midY + 0.4, dist),
+      new THREE.Vector3(0, midY, 0),
       duration,
     );
   }

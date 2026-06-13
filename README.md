@@ -64,9 +64,17 @@ npm run dev
   sequence used by donor confirmation, deep-link arrival, and presentation
   mode: camera glide → mortar glow trace → seat with camera impulse + dust
   puff → letter-by-letter engrave → hold → pull back.
-- **Quality tiers**: high (reflections, shadows, motes) / mid / low (mobile,
-  DPR ≤ 1.5). `prefers-reduced-motion` turns flights into cuts and the
-  ceremony into a fade — non-negotiable, honored everywhere.
+- **Realism stack**: HDRI image-based lighting (`public/hdri/dusk_1k.hdr`,
+  CC0 via pmndrs/drei-assets) so the bronze reflects a real dusk; procedural
+  PBR detail textures (`proceduralTextures.ts` — seeded noise → albedo/
+  normal/roughness for brick grain, mortar, plaza paving, brushed bronze;
+  zero asset payload, CDN-free); a mortar backing wall the bricks are set
+  into (receding bricks sink into it and vanish); soft shadows; and on the
+  high tier N8AO screen-space ambient occlusion + subtle bloom + vignette.
+- **Quality tiers**: high (reflections, AO/bloom post, shadows, motes) / mid
+  (shadows, no post) / low (mobile, DPR ≤ 1.5, no shadows).
+  `prefers-reduced-motion` turns flights into cuts and the ceremony into a
+  fade — non-negotiable, honored everywhere.
 - **WebGL fallback**: if context creation fails, the roster of 2D plaque cards
   IS the experience. The roster is also the accessibility story: semantic
   HTML, keyboard-navigable.

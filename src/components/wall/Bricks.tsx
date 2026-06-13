@@ -3,18 +3,20 @@
 import { useMemo, useRef, useEffect } from "react";
 import * as THREE from "three";
 import { useFrame, type ThreeEvent } from "@react-three/fiber";
+import { RoundedBoxGeometry } from "three-stdlib";
 import type { WallApi } from "./api";
 import { BRICK_W, BRICK_H, BRICK_D } from "@/lib/placement";
 import type { QualityTier } from "./quality";
+import { brickMaps, brushedBronzeMaps } from "./proceduralTextures";
 
 const VARIANTS = 4;
 const PLAQUE_W = 0.84;
 const PLAQUE_H = 0.36;
 const PLAQUE_D = 0.045;
 
-/** Brick geometry with baked vertex noise — no two variants read identical. */
+/** Chamfered brick with baked vertex noise — no two variants read identical. */
 function makeBrickGeometry(seed: number, noiseScale: number): THREE.BufferGeometry {
-  const geo = new THREE.BoxGeometry(BRICK_W, BRICK_H, BRICK_D, 2, 2, 2);
+  const geo = new RoundedBoxGeometry(BRICK_W, BRICK_H, BRICK_D, 2, 0.035);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
@@ -80,27 +82,49 @@ export function Bricks({
 
   const { brickMeshes, plaqueMesh, pipMesh } = useMemo(() => {
     const noise = tier === "low" ? 0.005 : 0.013;
+    const pbr = brickMaps();
+    const brushed = brushedBronzeMaps();
     const brickMeshes: THREE.InstancedMesh[] = [];
     for (let v = 0; v < VARIANTS; v++) {
       const geo = makeBrickGeometry(v + 1, noise);
+      // each variant samples the same grain at a different rotation/offset
+      const rot = (v * Math.PI) / 2 + 0.3;
+      const off = v * 0.37;
+      const variantTex = (t: THREE.Texture | undefined) => {
+        if (!t || tier === "low") return t ?? null;
+        const c = t.clone();
+        c.center.set(0.5, 0.5);
+        c.rotation = rot;
+        c.offset.set(off % 1, (off * 1.7) % 1);
+        c.needsUpdate = true;
+        return c;
+      };
       const mat = new THREE.MeshStandardMaterial({
-        roughness: [0.94, 0.86, 0.9, 0.82][v],
+        map: variantTex(pbr.map),
+        normalMap: variantTex(pbr.normalMap),
+        roughnessMap: variantTex(pbr.roughnessMap),
+        normalScale: new THREE.Vector2(1.05, 1.05),
+        roughness: [0.96, 0.88, 0.92, 0.85][v],
         metalness: 0.02,
+        envMapIntensity: 0.32,
       });
       const cap = Math.ceil(capacity / VARIANTS);
       const mesh = new THREE.InstancedMesh(geo, mat, cap);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      mesh.castShadow = tier === "high";
-      mesh.receiveShadow = tier === "high";
+      mesh.castShadow = tier !== "low";
+      mesh.receiveShadow = tier !== "low";
       mesh.frustumCulled = false;
       brickMeshes.push(mesh);
     }
 
     const plaqueGeo = new THREE.BoxGeometry(PLAQUE_W, PLAQUE_H, PLAQUE_D);
     const plaqueMat = new THREE.MeshStandardMaterial({
-      roughness: 0.45,
-      metalness: 0.85,
+      roughness: 0.42,
+      metalness: 0.92,
       roughnessMap: makeImpliedTextTexture(),
+      normalMap: brushed.normalMap,
+      normalScale: new THREE.Vector2(0.35, 0.35),
+      envMapIntensity: 1.15,
     });
     const plaqueMesh = new THREE.InstancedMesh(plaqueGeo, plaqueMat, capacity);
     plaqueMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -126,10 +150,15 @@ export function Bricks({
     return () => {
       for (const m of brickMeshes) {
         m.geometry.dispose();
-        (m.material as THREE.Material).dispose();
+        const mat = m.material as THREE.MeshStandardMaterial;
+        mat.map?.dispose();
+        mat.normalMap?.dispose();
+        mat.roughnessMap?.dispose();
+        mat.dispose();
       }
       plaqueMesh.geometry.dispose();
       (plaqueMesh.material as THREE.MeshStandardMaterial).roughnessMap?.dispose();
+      (plaqueMesh.material as THREE.MeshStandardMaterial).normalMap?.dispose();
       (plaqueMesh.material as THREE.Material).dispose();
       pipMesh.geometry.dispose();
       (pipMesh.material as THREE.Material).dispose();
@@ -157,8 +186,12 @@ export function Bricks({
 
       const x = sim.cur[i * 3];
       const y = sim.cur[i * 3 + 1];
-      const z = sim.cur[i * 3 + 2] + sim.seatZ[i] + sim.hoverAmt[i] * 0.09;
-      const seat = sim.seatScale[i];
+      const zBase = sim.cur[i * 3 + 2];
+      const z = zBase + sim.seatZ[i] + sim.hoverAmt[i] * 0.09;
+      // receded bricks vanish as they sink into the mortar bed (slab front at
+      // -0.13): fully gone before they could poke out past the slab's edges
+      const sink = THREE.MathUtils.clamp((zBase + 0.52) / 0.18, 0, 1);
+      const seat = sim.seatScale[i] * sink;
       const dim = sim.dimCur[i];
 
       tmpObj.position.set(x, y, z);
@@ -200,7 +233,7 @@ export function Bricks({
       tmpObj.scale.setScalar(seat);
       tmpObj.updateMatrix();
       pipMesh.setMatrixAt(i, tmpObj.matrix);
-      const pl = 0.25 + 0.75 * dim;
+      const pl = (0.25 + 0.75 * dim) * 0.55; // quiet inlay, not a sticker
       tmpColor.setRGB(
         sim.pipColor[i * 3] * pl,
         sim.pipColor[i * 3 + 1] * pl,

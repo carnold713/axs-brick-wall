@@ -74,7 +74,7 @@ export function Medallion({ filter, reducedMotion }: { filter: WallFilter; reduc
   return (
     <group position={[0, EMBLEM_CENTER_Y, 0]}>
       {/* stone slab filling the reserved emblem block */}
-      <mesh position={[0, 0, BRICK_D / 2 - 0.1]}>
+      <mesh position={[0, 0, BRICK_D / 2 - 0.1]} castShadow receiveShadow>
         <boxGeometry args={[SLAB_W, SLAB_H, 0.22]} />
         <meshStandardMaterial color="#4a4540" roughness={0.9} metalness={0.04} />
       </mesh>
@@ -90,13 +90,13 @@ export function Medallion({ filter, reducedMotion }: { filter: WallFilter; reduc
           <circleGeometry args={[DISC_R * 1.35, 48]} />
           <meshBasicMaterial ref={bloomRef} color={theme.secondary} transparent opacity={0} />
         </mesh>
-        <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <mesh rotation={[Math.PI / 2, 0, 0]} castShadow>
           <cylinderGeometry args={[DISC_R, DISC_R, 0.06, 64]} />
-          <meshStandardMaterial color="#9a7b4d" roughness={0.38} metalness={0.9} />
+          <meshStandardMaterial color="#9a7b4d" roughness={0.34} metalness={0.92} envMapIntensity={1.25} />
         </mesh>
         <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0.005]}>
           <torusGeometry args={[DISC_R * 0.94, 0.018, 12, 72]} />
-          <meshStandardMaterial color="#c5a063" roughness={0.3} metalness={0.95} />
+          <meshStandardMaterial color="#c5a063" roughness={0.26} metalness={0.95} envMapIntensity={1.3} />
         </mesh>
         {/* engraved motif */}
         <group position={[0, 0, 0.045]} scale={DISC_R * 0.82}>

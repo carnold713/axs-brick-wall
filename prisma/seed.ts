@@ -59,15 +59,10 @@ const RANKS: Record<Branch, readonly string[]> = {
   SPACE_FORCE: ["Spc1", "Spc2", "Spc3", "Spc4", "Sgt", "TSgt", "MSgt", "SMSgt", "CMSgt", "2d Lt", "1st Lt", "Capt", "Maj"],
 };
 
-// Rough service-population weighting
-const BRANCH_POOL: readonly Branch[] = [
-  ...Array<Branch>(34).fill(Branch.ARMY),
-  ...Array<Branch>(24).fill(Branch.NAVY),
-  ...Array<Branch>(14).fill(Branch.MARINES),
-  ...Array<Branch>(22).fill(Branch.AIR_FORCE),
-  ...Array<Branch>(4).fill(Branch.COAST_GUARD),
-  ...Array<Branch>(2).fill(Branch.SPACE_FORCE),
-];
+// At least 200 per branch (placeholder density for design), with a little
+// natural variation, interleaved so the ALL view mixes branches evenly.
+const PER_BRANCH_MIN = 200;
+const PER_BRANCH_JITTER = 60;
 
 const DEDICATIONS = [
   "We miss you at every Sunday dinner.",
@@ -98,14 +93,25 @@ async function main() {
   await prisma.donation.deleteMany();
   await prisma.honoree.deleteMany();
 
-  const COUNT = 500;
+  // build the branch list, then a deterministic shuffle for creation order
+  const branchList: Branch[] = [];
+  for (const branch of Object.values(Branch)) {
+    const n = PER_BRANCH_MIN + Math.floor(rand() * PER_BRANCH_JITTER);
+    for (let i = 0; i < n; i++) branchList.push(branch);
+  }
+  for (let i = branchList.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [branchList[i], branchList[j]] = [branchList[j], branchList[i]];
+  }
+
+  const COUNT = branchList.length;
   const usedSlugs = new Set<string>();
-  console.log(`Seeding ${COUNT} honorees…`);
+  console.log(`Seeding ${COUNT} honorees (≥${PER_BRANCH_MIN} per branch)…`);
 
   for (let i = 0; i < COUNT; i++) {
     const firstName = pick(FIRST);
     const lastName = pick(LAST);
-    const branch = pick(BRANCH_POOL);
+    const branch = branchList[i];
 
     let slug = baseSlug(firstName, lastName);
     while (usedSlugs.has(slug)) {

@@ -14,6 +14,9 @@ import type { WallHonoree } from "@/lib/types";
 import { themeFor, type WallFilter } from "@/config/branches";
 
 gsap.registerPlugin(useGSAP);
+// Clock-true tweens even when frames stall (slow GPUs, kiosk hiccups):
+// choreography stays synced to real time instead of stretching.
+gsap.ticker.lagSmoothing(0);
 
 /** Shared wall setup for the main wall, the donation flow, and presentation. */
 export function useWall(honorees: WallHonoree[], initialFilter: WallFilter = "ALL") {
@@ -27,7 +30,12 @@ export function useWall(honorees: WallHonoree[], initialFilter: WallFilter = "AL
     const sim = new WallSim(honorees);
     sim.filter = initialFilter;
     if (initialFilter !== "ALL") sim.snap();
-    return new WallApi(sim);
+    const api = new WallApi(sim);
+    if (typeof window !== "undefined") {
+      // E2E/debug handle — also how kiosk operators can poke the scene
+      (window as unknown as { __wallApi?: WallApi }).__wallApi = api;
+    }
+    return api;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

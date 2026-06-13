@@ -4,15 +4,17 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import gsap from "gsap";
 import { useFrame, useThree } from "@react-three/fiber";
-import { MeshReflectorMaterial } from "@react-three/drei";
+import { MeshReflectorMaterial, Environment } from "@react-three/drei";
 import { themeFor, type WallFilter } from "@/config/branches";
 import type { QualityTier } from "./quality";
+import { pavingMaps } from "./proceduralTextures";
 
 /**
- * The Plaza at Dusk: gradient sky dome, fog falloff, warm key light raking
- * across the brick face, stone floor (reflective on the high tier), and dust
- * motes drifting in the light. Branch toggles cross-fade the lighting
- * temperature, sky gradient, and fog — ambient, never loud.
+ * The Plaza at Dusk: HDRI image-based lighting (real reflections in the
+ * bronze), gradient sky dome, fog falloff, a warm key light raking across the
+ * brick face, stone paving (reflective on the high tier), and dust motes in
+ * the light. Branch toggles cross-fade lighting temperature, sky, and fog —
+ * ambient, never loud.
  */
 export function Environment3D({
   filter,
@@ -37,13 +39,29 @@ export function Environment3D({
     [],
   );
 
+  const paving = useMemo(() => pavingMaps(), []);
+  useEffect(() => {
+    const repeat = 44;
+    for (const t of [paving.map!, paving.normalMap, paving.roughnessMap!]) {
+      t.repeat.set(repeat, repeat);
+    }
+    return () => {
+      paving.map?.dispose();
+      paving.normalMap.dispose();
+      paving.roughnessMap?.dispose();
+    };
+  }, [paving]);
+
   const fog = useMemo(() => new THREE.Fog(themeFor("ALL").scene.fog, 26, 130), []);
   useEffect(() => {
     scene.fog = fog;
+    // IBL contribution: the HDRI fills shadows like bounced light
+    scene.environmentIntensity = tier === "low" ? 0.5 : 0.62;
     return () => {
       scene.fog = null;
+      scene.environmentIntensity = 1;
     };
-  }, [scene, fog]);
+  }, [scene, fog, tier]);
 
   // Theme cross-fade — lighting re-dresses itself for a different ceremony
   useEffect(() => {
@@ -64,6 +82,9 @@ export function Environment3D({
 
   return (
     <group>
+      {/* HDRI environment — lighting only; the sky dome stays ours */}
+      <Environment files="/hdri/dusk_1k.hdr" />
+
       {/* sky dome */}
       <mesh>
         <sphereGeometry args={[180, 24, 16]} />
@@ -94,42 +115,57 @@ export function Environment3D({
         />
       </mesh>
 
-      {/* lighting */}
-      <ambientLight intensity={0.32} color="#a8a2b8" />
+      {/* lighting: IBL ambient + warm key raking across the brick face */}
+      <hemisphereLight intensity={0.25} color="#39415a" groundColor="#4a3b28" />
       <directionalLight
         ref={keyRef}
         position={[-9, 9, 12]}
-        intensity={2.1}
+        intensity={1.9}
         color={themeFor("ALL").scene.keyLight}
-        castShadow={tier === "high"}
-        shadow-mapSize={[1024, 1024]}
-        shadow-camera-left={-20}
-        shadow-camera-right={20}
-        shadow-camera-top={20}
+        castShadow={tier !== "low"}
+        shadow-mapSize={tier === "high" ? [2048, 2048] : [1024, 1024]}
+        shadow-bias={-0.0004}
+        shadow-normalBias={0.02}
+        shadow-camera-left={-26}
+        shadow-camera-right={26}
+        shadow-camera-top={24}
         shadow-camera-bottom={-4}
+        shadow-camera-far={70}
       />
       <directionalLight ref={rimRef} position={[10, 4, -6]} intensity={0.5} color="#5E7B6A" />
-      <pointLight position={[0, 2.6, 5]} intensity={0.6} distance={18} color="#c9a468" />
+      <pointLight position={[0, 2.6, 5]} intensity={0.5} distance={18} color="#c9a468" />
 
-      {/* plaza floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow={tier === "high"}>
+      {/* plaza floor: stone paving, mirror-damp on the high tier */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]} receiveShadow>
         <circleGeometry args={[140, 48]} />
         {tier === "high" ? (
           <MeshReflectorMaterial
-            blur={[280, 90]}
+            blur={[320, 80]}
             resolution={1024}
             mixBlur={1}
-            mixStrength={14}
-            roughness={0.92}
+            mixStrength={9}
+            roughness={0.85}
             depthScale={1.1}
             minDepthThreshold={0.4}
             maxDepthThreshold={1.3}
-            color="#181a1f"
-            metalness={0.35}
-            mirror={0.45}
+            color="#8d877c"
+            map={paving.map}
+            normalMap={paving.normalMap}
+            normalScale={new THREE.Vector2(0.9, 0.9)}
+            roughnessMap={paving.roughnessMap}
+            metalness={0.18}
+            mirror={0.35}
           />
         ) : (
-          <meshStandardMaterial color="#1a1c21" roughness={0.95} metalness={0.1} />
+          <meshStandardMaterial
+            color="#9b958c"
+            map={paving.map}
+            normalMap={paving.normalMap}
+            normalScale={new THREE.Vector2(0.9, 0.9)}
+            roughnessMap={paving.roughnessMap}
+            roughness={1}
+            metalness={0.05}
+          />
         )}
       </mesh>
 

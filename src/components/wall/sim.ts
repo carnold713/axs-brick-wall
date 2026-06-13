@@ -34,7 +34,7 @@ function easeInOutCubic(t: number): number {
 
 const BRONZE_NEW = new THREE.Color("#cfa468");
 const BRONZE_OLD = new THREE.Color("#75603f");
-const BRICK_TONES = ["#71614f", "#7a6a58", "#675848", "#80705c"].map(
+const BRICK_TONES = ["#6b5e50", "#74675b", "#5f5346", "#7c6f61"].map(
   (c) => new THREE.Color(c),
 );
 
@@ -107,7 +107,7 @@ export class WallSim {
     const v = 0.92 + hash01(i * 13 + 5) * 0.16;
     tone.multiplyScalar(v);
     const accent = new THREE.Color(BRANCHES[h.branch].accent);
-    tone.lerp(accent, 0.07); // subtle branch tint readable in the ALL view
+    tone.lerp(accent, 0.05); // subtle branch tint readable in the ALL view
     this.brickColor.set([tone.r, tone.g, tone.b], i * 3);
 
     const ageMonths =
@@ -246,5 +246,23 @@ export class WallSim {
       if (this.dimCur[i] > 0.5) m = Math.max(m, Math.abs(this.cur[i * 3]));
     }
     return m;
+  }
+
+  /**
+   * Target bounds of the lit view (uses `to`, so consumers can lead the
+   * transition). Never smaller than the emblem block. Drives the mortar slab.
+   */
+  litBounds(): { maxX: number; maxY: number } {
+    let maxX = 4.2;
+    let maxY = 4.6;
+    for (let i = 0; i < this.count; i++) {
+      if (this.dimTo[i] > 0.5) {
+        const x = Math.abs(this.to[i * 3]) + 0.5;
+        const y = this.to[i * 3 + 1] + 0.25;
+        if (x > maxX) maxX = x;
+        if (y > maxY) maxY = y;
+      }
+    }
+    return { maxX, maxY };
   }
 }
